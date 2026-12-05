@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Sovereign of Cinders — Pure-Code Interactive 3D Pirate Galleon</title>
+  <style>
+    :root {
+      --gold: #f2c46d;
+      --gold-dim: rgba(242, 196, 109, 0.38);
+      --crimson: #b82924;
+      --panel: rgba(14, 12, 18, 0.62);
+      --panel-hover: rgba(34, 26, 22, 0.82);
+      --text: #f5ebd8;
+      --muted: rgba(245, 235, 216, 0.68);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0c0a12;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: var(--text);
+      user-select: none;
+    }
+    #gl {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+      cursor: grab;
+    }
+    #gl:active { cursor: grabbing; }
+
+    /* Loading veil */
+    #loading {
+      position: fixed; inset: 0; z-index: 40;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 50% 42%, #241628 0%, #0d0a12 72%);
+      transition: opacity 0.6s ease, visibility 0.6s ease;
+    }
+    #loading.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .load-title {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: clamp(1.6rem, 3vw, 2.5rem);
+      letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--gold); text-shadow: 0 0 28px rgba(255, 165, 65, 0.45);
+      margin-bottom: 10px;
+    }
+    .load-sub {
+      font-size: 0.85rem; letter-spacing: 0.22em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 22px;
+    }
+    .load-bar-wrap {
+      width: 260px; height: 4px; border-radius: 99px;
+      background: rgba(255,255,255,0.12); overflow: hidden;
+    }
+    #load-bar {
+      width: 18%; height: 100%; border-radius: 99px;
+      background: linear-gradient(90deg, #c95826, #ffd778);
+      transition: width 0.2s ease;
+    }
+
+    /* Sleek Glassmorphic HUD */
+    #hud {
+      position: fixed; inset: 0; pointer-events: none; z-index: 10;
+      transition: opacity 0.1s ease;
+    }
+    #hud.hud-hidden { opacity: 0; visibility: hidden; }
+    #hud.hud-hidden * { pointer-events: none !important; }
+
+    .top-bar {
+      position: absolute; top: 16px; left: 18px; right: 18px;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    }
+    .brand-card {
+      pointer-events: auto;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--gold-dim);
+      border-radius: 12px;
+      padding: 10px 16px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
+    }
+    .brand-title {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 1.02rem; letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--gold);
+    }
+    .brand-meta {
+      font-size: 0.72rem; color: var(--muted); margin-top: 3px; letter-spacing: 0.05em;
+    }
+
+    .telemetry {
+      pointer-events: auto;
+      display: flex; align-items: center; gap: 14px;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--gold-dim);
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 0.76rem;
+    }
+    .stat { display: flex; flex-direction: column; align-items: center; min-width: 54px; }
+    .stat-label { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+    .stat-val { font-size: 0.92rem; font-weight: 600; color: var(--gold); font-variant-numeric: tabular-nums; }
+
+    /* Bottom Dock */
+    .bottom-dock {
+      position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+      pointer-events: auto;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--gold-dim);
+      border-radius: 14px;
+      padding: 8px 12px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+      max-width: calc(100vw - 28px);
+    }
+    .dock-group {
+      display: flex; align-items: center; gap: 5px;
+      padding-right: 8px; border-right: 1px solid rgba(242, 196, 109, 0.22);
+    }
+    .dock-group:last-child { padding-right: 0; border-right: none; }
+
+    .btn {
+      appearance: none; border: 1px solid rgba(242, 196, 109, 0.26);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text); font-size: 0.73rem; font-weight: 500;
+      padding: 6px 10px; border-radius: 8px; cursor: pointer;
+      transition: all 0.16s ease; white-space: nowrap;
+    }
+    .btn:hover { background: var(--panel-hover); border-color: var(--gold); color: var(--gold); }
+    .btn.active {
+      background: linear-gradient(135deg, rgba(212, 146, 52, 0.34), rgba(168, 86, 28, 0.36));
+      border-color: var(--gold); color: #fff4d8;
+      box-shadow: 0 0 12px rgba(242, 196, 109, 0.24);
+    }
+    .btn-fire {
+      background: linear-gradient(135deg, #c23026, #8f1a16);
+      border-color: #ff8c52; color: #fff5e8; font-weight: 600;
+      letter-spacing: 0.04em;
+      box-shadow: 0 0 16px rgba(214, 62, 36, 0.42);
+    }
+    .btn-fire:hover {
+      background: linear-gradient(135deg, #df3d2e, #ab221c);
+      color: #ffffff; transform: translateY(-1px);
+    }
+
+    .sail-wrap {
+      display: flex; align-items: center; gap: 7px; font-size: 0.7rem; color: var(--muted);
+    }
+    .sail-wrap input[type="range"] {
+      width: 74px; accent-color: var(--gold); cursor: pointer;
+    }
+
+    .controls-hint {
+      position: absolute; bottom: 112px; left: 50%; transform: translateX(-50%);
+      font-size: 0.68rem; letter-spacing: 0.06em; color: rgba(245, 235, 216, 0.78);
+      background: rgba(14, 12, 18, 0.42);
+      padding: 4px 12px; border-radius: 99px;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.85);
+      white-space: nowrap;
+    }
+
+    #hud-restore {
+      position: fixed; bottom: 14px; right: 16px; z-index: 20;
+      display: none; pointer-events: auto;
+    }
+    body.clean-mode #hud-restore { display: block; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./lib/three.module.min.js",
+      "three/addons/": "./lib/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+
+  <div id="loading">
+    <div class="load-title">The Sovereign of Cinders</div>
+    <div class="load-sub">100% Pure Code · Zero External Assets · WebGL2</div>
+    <div class="load-bar-wrap"><div id="load-bar"></div></div>
+  </div>
+
+  <div id="hud">
+    <div class="top-bar">
+      <div class="brand-card">
+        <div class="brand-title">The Sovereign of Cinders</div>
+        <div class="brand-meta">Pure Procedural 3D Galleon · Custom Gerstner Ocean &amp; Volumetric Sky</div>
+      </div>
+
+      <div class="telemetry">
+        <div class="stat">
+          <span class="stat-label">Heading</span>
+          <span class="stat-val" id="val-heading">000° N</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Speed</span>
+          <span class="stat-val" id="val-knots">11.4 kt</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Sails</span>
+          <span class="stat-val" id="val-sails">92%</span>
+        </div>
+        <button class="btn" id="btn-audio" title="Toggle Procedural Ocean Audio (M)">Audio: Off</button>
+        <button class="btn" id="btn-hide-hud" title="Hide HUD for Clean Cinema View (H)">Hide HUD</button>
+      </div>
+    </div>
+
+    <div class="controls-hint">
+      Drag: Orbit · Scroll: Zoom · W/S: Sails · A/D: Steer Helm · Space: Fire Broadside · 1-5: Cameras · C: Cinema Tour · H: Clean View
+    </div>
+
+    <div class="bottom-dock">
+      <div class="dock-group">
+        <button class="btn active" data-cam="hero">1 Hero</button>
+        <button class="btn" data-cam="bow">2 Bow Skim</button>
+        <button class="btn" data-cam="helm">3 Helm</button>
+        <button class="btn" data-cam="aerial">4 Aerial</button>
+        <button class="btn" data-cam="stern">5 Stern</button>
+        <button class="btn" id="btn-tour">Tour (C)</button>
+      </div>
+
+      <div class="dock-group">
+        <button class="btn active" data-mood="sunset">Sunset</button>
+        <button class="btn" data-mood="bloodmoon">Blood Moon</button>
+        <button class="btn" data-mood="storm">Storm</button>
+        <button class="btn" data-mood="dawn">Dawn</button>
+      </div>
+
+      <div class="dock-group">
+        <div class="sail-wrap">
+          <span>Sail Trim</span>
+          <input type="range" id="sail-slider" min="15" max="100" value="92" />
+        </div>
+        <button class="btn btn-fire" id="btn-fire">Fire Broadside (Space)</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="btn" id="hud-restore">Show HUD (H)</button>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

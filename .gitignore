@@ -1,0 +1,24 @@
+# Media, renders & local previews
+videos/
+audio/
+preview/
+assets/
+*.mp4
+*.wav
+*.mp3
+
+# Local AI generation & video export scripts
+export_video.py
+generate_*.py
+fix_audio_and_remux.py
+inspect_scene.py
+social_post_x.md
+
+# Python & OS caches
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
+# Duplicate pre-index bundle
+pirate_galleon_sovereign.html
